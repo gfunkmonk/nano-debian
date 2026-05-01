@@ -1,0 +1,260 @@
+Description: <short summary of the patch>
+ TODO: Put a short summary on the line above and replace this paragraph
+ with a longer explanation of this change. Complete the meta-information
+ with other relevant fields (see below for details). To make it easier, the
+ information below has been extracted from the changelog. Adjust it or drop
+ it.
+ .
+ nano (9.0-2ubuntu1) UNRELEASED; urgency=medium
+ .
+   * change style on the fly
+   * Set tab size
+   * No wrap search
+Author: root <root@bitch.srv>
+
+---
+The information above should follow the Patch Tagging Guidelines, please
+checkout https://dep.debian.net/deps/dep3/ to learn about the format. Here
+are templates for supplementary fields that you might want to add:
+
+Origin: (upstream|backport|vendor|other), (<patch-url>|commit:<commit-id>)
+Bug: <upstream-bugtracker-url>
+Bug-Debian: https://bugs.debian.org/<bugnumber>
+Bug-Ubuntu: https://launchpad.net/bugs/<bugnumber>
+Forwarded: (no|not-needed|<patch-forwarded-url>)
+Applied-Upstream: <version>, (<commit-url>|commit:<commid-id>)
+Reviewed-By: <name and email of someone who approved/reviewed the patch>
+Last-Update: 2026-05-01
+
+--- nano-9.0.orig/doc/nano.1
++++ nano-9.0/doc/nano.1
+@@ -383,6 +383,10 @@ two numbers as line and column number.
+ filename does not exist either, then forget the trimming and accept
+ the original filename as is.  To disable this colon parsing for some
+ file, use \fB+1\fR or similar before the relevant filename.
+++.BR \-\-nosearchwrap
+++Don't wrap around to the start or end of the buffer when performing 
++search or replace.
++.TP
+ .TP
+ .BR \-% ", " \-\-stateflags
+ Use the top-right corner of the screen for showing some state flags:
+--- nano-9.0.orig/doc/nanorc.5
++++ nano-9.0/doc/nanorc.5
+@@ -260,6 +260,10 @@ Don't display the two help lines at the
+ Don't automatically add a newline when a text does not end with one.
+ (This can cause you to save non-POSIX text files.)
+ .TP
++.B set nosearchwrap
++Don't wrap around to the start or end of the buffer when performing search 
++or replace.
++.TP
+ .B set nowrap
+ Deprecated option since it has become the default setting.
+ When needed, use \fBunset breaklonglines\fR instead.
+@@ -745,6 +749,12 @@ the line, column, and character position
+ Counts and reports on the status bar the number of lines, words,
+ and characters in the current buffer (or in the marked region).
+ .TP
++.B settabsize
++Prompts for a new tabsize to be set.
++.TP
++.B setsyntax
++Prompts for new syntax highlighting to be applied.
++.TP
+ .B execute
+ Prompts for a program to execute.  The program's output is inserted
+ into the current buffer \(em or into a new buffer when \fBM\-F\fR is toggled.
+--- nano-9.0.orig/src/definitions.h
++++ nano-9.0/src/definitions.h
+@@ -333,6 +333,7 @@ enum {
+ 	CASE_SENSITIVE,
+ 	CONSTANT_SHOW,
+ 	NO_HELP,
++	NO_SEARCH_WRAP,
+ 	NO_WRAP,
+ 	AUTOINDENT,
+ 	VIEW_MODE,
+--- nano-9.0.orig/src/global.c
++++ nano-9.0/src/global.c
+@@ -673,6 +673,8 @@ void shortcut_init(void)
+ 	const char *wordcount_gist =
+ 		N_("Count the number of lines, words, and characters");
+ 	const char *suspend_gist = N_("Suspend the editor (return to the shell)");
++	const char *settabsize_gist = N_("Set new tabsize");
++	const char *setsyntax_gist = N_("Set new syntax highlighting");
+ #endif
+ 	const char *refresh_gist = N_("Refresh (redraw) the current screen");
+ #ifdef ENABLE_WORDCOMPLETION
+@@ -1047,6 +1049,10 @@ void shortcut_init(void)
+ #ifndef NANO_TINY
+ 	add_to_funcs(count_lines_words_and_characters, MMAIN,
+ 			N_("Word Count"), WHENHELP(wordcount_gist), TOGETHER);
+ #else
++	add_to_funcs(do_set_tabsize, MMAIN,
++			N_("Set Tabsize"), WHENHELP(settabsize_gist), TOGETHER);
++	add_to_funcs(do_set_syntax, MMAIN,
++			N_("Set Syntax"), WHENHELP(setsyntax_gist), TOGETHER);
+ 	add_to_funcs(copy_text, MMAIN,
+ 			N_("Copy"), WHENHELP(copy_gist), BLANKAFTER);
+@@ -1345,6 +1351,8 @@ void shortcut_init(void)
+ 	add_to_sclist(MMAIN, "M-N", 0, to_next_word, 0);
+ #endif
+ 	add_to_sclist(MMAIN, "M-D", 0, to_prev_word, 0);
+ #else
++	add_to_sclist(MMAIN, "M-4", 0, do_set_tabsize, 0);
++	add_to_sclist(MMAIN, "M-5", 0, do_set_syntax, 0);
+ 	add_to_sclist(MMAIN, "M-]", 0, do_find_bracket, 0);
+ 	add_to_sclist(MMAIN, "M-A", 0, do_mark, 0);
+--- nano-9.0.orig/src/nano.c
++++ nano-9.0/src/nano.c
+@@ -647,6 +647,7 @@ void usage(void)
+ #ifdef HAVE_LIBMAGIC
+ 	print_opt("-!", "--magic", N_("Also try magic to determine syntax"));
+ #endif
++	print_opt("", "--nosearchwrap", N_("Don't wrap past EOF when search/replace"));
+ #ifndef NANO_TINY
+ 	print_opt("-@", "--colonparsing", N_("Accept 'filename:linenumber' notation"));
+ 	print_opt("-%", "--stateflags", N_("Show some states on the title bar"));
+@@ -1848,6 +1849,7 @@ int main(int argc, char **argv)
+ #ifdef HAVE_LIBMAGIC
+ 		{"magic", 0, NULL, '!'},
+ #endif
++		{"nosearchwrap", 0, NULL, '0xCF'},
+ 		{NULL, 0, NULL, 0}
+ 	};
+ 
+@@ -2158,6 +2160,9 @@ int main(int argc, char **argv)
+ 			case '1':
+ 				SET(SOLO_SIDESCROLL);
+ 				break;
++			case '0xCF	':
++				SET(NO_SEARCH_WRAP);
++				break;
+ 			default:
+ 				printf(_("Type '%s -h' for a list of available options.\n"), argv[0]);
+ 				exit(1);
+--- nano-9.0.orig/src/prototypes.h
++++ nano-9.0/src/prototypes.h
+@@ -549,6 +549,8 @@ void do_formatter(void);
+ #endif
+ #ifndef NANO_TINY
+ void count_lines_words_and_characters(void);
+ #endif
++void do_set_tabsize(void);
++void do_set_syntax(void);
+ void do_verbatim_input(void);
+ #ifdef ENABLE_WORDCOMPLETION
+--- nano-9.0.orig/src/rcfile.c
++++ nano-9.0/src/rcfile.c
+@@ -68,6 +68,7 @@ static const rcoption rcopts[] = {
+ #endif
+ 	{"nohelp", NO_HELP},
+ 	{"nonewlines", NO_NEWLINES},
++	{"nosearchwrap", NO_SEARCH_WRAP},
+ #ifdef ENABLE_WRAPPING
+ 	{"nowrap", NO_WRAP},  /* Deprecated; remove in 2027. */
+ #endif
+@@ -310,6 +311,10 @@ keystruct *strtosc(const char *input)
+ 		s->func = do_find_bracket;
+ 	else if (!strcmp(input, "wordcount"))
+ 		s->func = count_lines_words_and_characters;
++	else if (!strcmp(input, "settabsize"))
++		s->func = do_set_tabsize;
++	else if (!strcmp(input, "setsyntax"))
++		s->func = do_set_syntax;
+ 	else if (!strcmp(input, "recordmacro"))
+ 		s->func = record_macro;
+ 	else if (!strcmp(input, "runmacro"))
+--- nano-9.0.orig/src/search.c
++++ nano-9.0/src/search.c
+@@ -248,7 +248,7 @@ int findnextstr(const char *needle, bool
+ 		/* If we've reached the start or end of the buffer, wrap around;
+ 		 * but stop when spell-checking or replacing in a region. */
+ 		if (line == NULL) {
+-			if (whole_word_only || modus == INREGION) {
++			if (whole_word_only || modus == INREGION || ISSET(NO_SEARCH_WRAP)) {
+ 				nodelay(midwin, FALSE);
+ 				return 0;
+ 			}
+--- nano-9.0.orig/src/text.c
++++ nano-9.0/src/text.c
+@@ -3034,6 +3034,67 @@ void count_lines_words_and_characters(vo
+ 						words, P_("word", "words", words),
+ 						chars, P_("character", "characters", chars));
+ }
+ #endif /* !NANO_TINY */
++
++
++/* Prompt user to set the new tabsize. We use the spell menu because
++ * it has no functions. */
++void do_set_tabsize(void)
++{
++	ssize_t new_tabsize = -1;
++	int response = do_prompt(MSPELL, "", NULL, edit_refresh, "New tabsize");
++
++	/* Cancel if no answer provided. */
++	if (response != 0) {
++		statusbar(_("Cancelled"));
++		return;
++	}
++
++	if (!parse_num(answer, &new_tabsize) || new_tabsize <= 0) {
++		statusline(AHEM, _("Requested tab size \"%s\" is invalid"), answer);
++		return;
++	}
++
++	tabsize = new_tabsize;
++	statusline(REMARK, _("Tabsize set to %d"), tabsize);
++}
++
++/* Prompt user for changing to the new syntax highlighting. We use the spell menu because
++ * it has no functions. */
++void do_set_syntax(void)
++{
++	int response;
++	const char *oldname, *newname;
++	linestruct *line;
++
++	if (openfile->syntax) {
++		response = do_prompt(MSPELL, "", NULL, edit_refresh, "Syntax Name [%s]", openfile->syntax->name);
++	} else {
++		response = do_prompt(MSPELL, "", NULL, edit_refresh, "Syntax Name");
++	}
++	if (response == -1) {
++		statusbar(_("Cancelled"));
++		return;
++	} else if (response == -2) {  // blank input
++		return;
++	}
++
++	syntaxstr = mallocstrcpy(syntaxstr, answer);
++	oldname = openfile->syntax ? openfile->syntax->name : "";
++	find_and_prime_applicable_syntax();
++	newname = openfile->syntax ? openfile->syntax->name : "";
++
++	/* If the syntax changed, discard and recompute the multidata. */
++	if (strcmp(oldname, newname) != 0) {
++		for (line = openfile->filetop; line != NULL; line = line->next) {
++			free(line->multidata);
++			line->multidata = NULL;
++		}
++
++		precalc_multicolorinfo();
++		have_palette = FALSE;
++		refresh_needed = TRUE;
++	}
++}
+ 
+ /* Get verbatim input. */
+--- nano-9.0.orig/syntax/nanorc.nanorc
++++ nano-9.0/syntax/nanorc.nanorc
+@@ -14,7 +14,7 @@ color bold,purple "^[[:blank:]]*include[
+ color lime "^[[:blank:]]*extendsyntax[[:blank:]]+[[:alpha:]]+[[:blank:]]+(i?color|header|magic|comment|formatter|linter|tabgives)[[:blank:]]+.*"
+ 
+ # The arguments of commands
+-color brightgreen "^[[:blank:]]*(set|unset)[[:blank:]]+(afterends|allow_insecure_backup|atblanks|autoindent|backup|boldtext|bookstyle|breaklonglines|casesensitive|colonparsing|constantshow|cutfromcursor|emptyline|historylog|indicator|jumpyscrolling|linenumbers|locking|magic|minibar|mouse|multibuffer|noconvert|nohelp|nonewlines|positionlog|preserve|quickblank|rawsequences|rebinddelete|regexp|saveonexit|showcursor|smarthome|softwrap|solosidescroll|stateflags|tabstospaces|trimblanks|unix|whitespacedisplay|wordbounds|zap|zero)\>"
++color brightgreen "^[[:blank:]]*(set|unset)[[:blank:]]+(afterends|allow_insecure_backup|atblanks|autoindent|backup|boldtext|bookstyle|breaklonglines|casesensitive|colonparsing|constantshow|cutfromcursor|emptyline|historylog|indicator|jumpyscrolling|linenumbers|locking|magic|minibar|mouse|multibuffer|noconvert|nohelp|nosearchwrap|nonewlines|positionlog|preserve|quickblank|rawsequences|rebinddelete|regexp|saveonexit|showcursor|smarthome|softwrap|solosidescroll|stateflags|tabstospaces|trimblanks|unix|whitespacedisplay|wordbounds|zap|zero)\>"
+ color brightgreen "^[[:blank:]]*set[[:blank:]]+(backupdir|brackets|errorcolor|functioncolor|keycolor|matchbrackets|minicolor|numbercolor|operatingdir|promptcolor|punct|quotestr|scrollercolor|selectedcolor|speller|spotlightcolor|statuscolor|stripecolor|titlecolor|whitespace|wordchars)[[:blank:]]+"
+ color brightgreen "^[[:blank:]]*set[[:blank:]]+(fill[[:blank:]]+-?[[:digit:]]+|(guidestripe|tabsize)[[:blank:]]+[1-9][0-9]*)\>"
+ color brightgreen "^[[:blank:]]*bind[[:blank:]]+((\^([[:alpha:]]|[]/@\^_`-]|Space)|([Ss][Hh]-)?[Mm]-[[:alpha:]]|[Mm]-([][!"#$%&'()*+,./0-9:;<=>?@\^_`{|}~-]|Space|Left|Right|Up|Down))|F([1-9]|1[0-9]|2[0-4])|Ins|Del)[[:blank:]]+([[:lower:]]+|".*")[[:blank:]]+(main|help|search|replace(with)?|yesno|gotoline|writeout|insert|execute|browser|whereisfile|gotodir|spell|linter|all)\>"

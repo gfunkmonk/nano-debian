@@ -1,0 +1,5 @@
+nano-dbgsym_9.0-2ubuntu1_amd64.ddeb debug optional automatic=yes
+nano-tiny-dbgsym_9.0-2ubuntu1_amd64.ddeb debug optional automatic=yes
+nano-tiny_9.0-2ubuntu1_amd64.deb editors optional
+nano_9.0-2ubuntu1_amd64.buildinfo editors optional
+nano_9.0-2ubuntu1_amd64.deb editors important

@@ -1,0 +1,94 @@
+--- nano-9.0.orig/doc/nanorc.5
++++ nano-9.0/doc/nanorc.5
+@@ -751,6 +751,9 @@ and characters in the current buffer (or
+ .B setsyntax
+ Prompts for new syntax highlighting to be applied.
+ .TP
++.B settabsize
++Prompts for a new tabsize to be set.
++.TP
+ .B execute
+ Prompts for a program to execute.  The program's output is inserted
+ into the current buffer \(em or into a new buffer when \fBM\-F\fR is toggled.
+--- nano-9.0.orig/src/global.c
++++ nano-9.0/src/global.c
+@@ -673,8 +673,9 @@ void shortcut_init(void)
+ 	const char *wordcount_gist =
+ 		N_("Count the number of lines, words, and characters");
+ 	const char *suspend_gist = N_("Suspend the editor (return to the shell)");
+-	const char *setsyntax_gist = N_("Set new syntax highlighting");
+ #endif
++	const char *setsyntax_gist = N_("Set new syntax highlighting");
++         const char *settabsize_gist = N_("Set new tabsize");
+ 	const char *refresh_gist = N_("Refresh (redraw) the current screen");
+ #ifdef ENABLE_WORDCOMPLETION
+ 	const char *completion_gist = N_("Try and complete the current word");
+@@ -1032,6 +1033,8 @@ void shortcut_init(void)
+ 	add_to_funcs(do_set_syntax, MMAIN,
+ 		N_("Set Syntax"), WHENHELP(setsyntax_gist), TOGETHER);
+ 
++          add_to_funcs(do_set_tabsize, MMAIN,
++                    N_("Set Tabsize"), WHENHELP(settabsize_gist), TOGETHER);
+ #ifndef NANO_TINY
+ 	add_to_funcs(chop_previous_word, MMAIN,
+ 			/* TRANSLATORS: The next two strings refer to deleting words. */
+@@ -1458,6 +1461,7 @@ void shortcut_init(void)
+ #ifndef NANO_TINY
+ 	add_to_sclist(MMAIN, "M-T", 0, cut_till_eof, 0);
+ 	add_to_sclist(MEXECUTE, "^V", 0, cut_till_eof, 0);
++         add_to_sclist(MMAIN, "M-4", 0, do_set_tabsize, 0);
+ 	add_to_sclist(MEXECUTE, "^Z", 0, do_suspend, 0);
+ 	add_to_sclist(MMAIN, "^Z", 0, suggest_ctrlT_ctrlZ, 0);
+ 	add_to_sclist(MMAIN, "M-D", 0, count_lines_words_and_characters, 0);
+--- nano-9.0.orig/src/prototypes.h
++++ nano-9.0/src/prototypes.h
+@@ -522,6 +522,7 @@ void add_undo(undo_type action, const ch
+ void update_multiline_undo(ssize_t lineno, char *indentation);
+ void update_undo(undo_type action);
+ #endif /* !NANO_TINY */
++void do_set_tabsize(void);
+ #ifdef ENABLE_WRAPPING
+ void do_wrap(void);
+ #endif
+--- nano-9.0.orig/src/rcfile.c
++++ nano-9.0/src/rcfile.c
+@@ -321,6 +321,8 @@ keystruct *strtosc(const char *input)
+ 		s->func = put_or_lift_anchor;
+ 	else if (!strcmp(input, "prevanchor"))
+ 		s->func = to_prev_anchor;
++	else if (!strcmp(input, "settabsize"))
++		s->func = do_set_tabsize;
+ 	else if (!strcmp(input, "nextanchor"))
+ 		s->func = to_next_anchor;
+ 	else if (!strcmp(input, "undo"))
+--- nano-9.0.orig/src/text.c
++++ nano-9.0/src/text.c
+@@ -3072,6 +3072,28 @@ void do_set_syntax(void)
+ 		refresh_needed = TRUE;
+ 	}
+ }
++
++/* Prompt user to set the new tabsize. We use the spell menu because
++ * it has no functions. */
++void do_set_tabsize(void)
++{
++	ssize_t new_tabsize = -1;
++	int response = do_prompt(MSPELL, "", NULL, edit_refresh, "New tabsize");
++
++	/* Cancel if no answer provided. */
++	if (response != 0) {
++		statusbar(_("Cancelled"));
++		return;
++	}
++
++	if (!parse_num(answer, &new_tabsize) || new_tabsize <= 0) {
++		statusline(AHEM, _("Requested tab size \"%s\" is invalid"), answer);
++		return;
++	}
++
++	tabsize = new_tabsize;
++	statusline(REMARK, _("Tabsize set to %d"), tabsize);
++}
+ #endif /* !NANO_TINY */
+ 
+ /* Get verbatim input. */
