@@ -1,3 +1,1 @@
-shlibs:Depends=libc6 (>= 2.38), libmagic1t64 (>= 5.12), libncursesw6 (>= 6), libtinfo6 (>= 6)
-misc:Depends=
-misc:Pre-Depends=
+shlibs:Depends=libc6 (>= 2.38), libncursesw6 (>= 6), libtinfo6 (>= 6)

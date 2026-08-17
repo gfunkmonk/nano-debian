@@ -1,9 +1,9 @@
 Package: nano
-Version: 9.0-2ubuntu1
+Version: 9.2-6
 Architecture: amd64
 Maintainer: Jordi Mallach <jordi@debian.org>
-Installed-Size: 3020
-Depends: libc6 (>= 2.38), libmagic1t64 (>= 5.12), libncursesw6 (>= 6), libtinfo6 (>= 6)
+Installed-Size: 3084
+Depends: libc6 (>= 2.38), libncursesw6 (>= 6), libtinfo6 (>= 6)
 Suggests: hunspell
 Conflicts: pico
 Breaks: nano-tiny (<< 2.8.6-2)

@@ -1,10 +1,27 @@
-nano (9.0-2ubuntu1) UNRELEASED; urgency=medium
+nano (9.2-6) UNRELEASED; urgency=medium
 
-  * change style on the fly
-  * Set tab size
-  * No wrap search
+  * Non-maintainer upload.
+  * 
 
- -- root <root@bitch.srv>  Thu, 30 Apr 2026 19:17:53 -0400
+ -- root <root@DAPPER-COBRA.localdomain>  Mon, 17 Aug 2026 17:06:30 -0400
+
+nano (9.2-1) unstable; urgency=medium
+
+  * The "Amal Khalil" release.
+  * New upstream release.
+  * Sync debian/nanorc with upstream nanorc.sample.
+
+ -- Jordi Mallach <jordi@debian.org>  Sun, 09 Aug 2026 14:34:05 +0200
+
+nano (9.1-1) unstable; urgency=medium
+
+  * The "Shajareh Tayyebeh Elementary School" release.
+  * New upstream release.
+  * Move to debhelper compat v14.
+  * Remove all substvar generated Depends relations, now implicit with dh14.
+  * Sync debian/nanorc with upstream nanorc.sample.
+
+ -- Jordi Mallach <jordi@debian.org>  Wed, 01 Jul 2026 10:42:41 +0200
 
 nano (9.0-1) unstable; urgency=medium
 

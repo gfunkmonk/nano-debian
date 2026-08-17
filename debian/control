@@ -1,7 +1,7 @@
 Source: nano
 Section: editors
 Maintainer: Jordi Mallach <jordi@debian.org>
-Build-Depends: debhelper-compat (= 13),
+Build-Depends: debhelper-compat (= 14),
                libncurses-dev,
                pkgconf,
                texinfo
@@ -13,7 +13,6 @@ Homepage: https://www.nano-editor.org/
 Package: nano
 Architecture: any
 Priority: important
-Depends: ${misc:Depends}, ${shlibs:Depends}
 Suggests: hunspell
 Breaks: nano-tiny (<< 2.8.6-2)
 Conflicts: pico
@@ -39,7 +38,6 @@ Description: small, friendly text editor inspired by Pico
 
 Package: nano-tiny
 Architecture: any
-Depends: ${misc:Depends}, ${shlibs:Depends}
 Description: small, friendly text editor inspired by Pico - tiny build
  GNU nano is an easy-to-use text editor originally designed as a replacement
  for Pico, the ncurses-based editor from the non-free mailer package Pine
@@ -54,7 +52,6 @@ Architecture: any
 Section: debian-installer
 Priority: standard
 Package-Type: udeb
-Depends: ${misc:Depends}, ${shlibs:Depends}
 Description: small, friendly text editor inspired by Pico - udeb
  GNU nano is an easy-to-use text editor originally designed as a replacement
  for Pico, the ncurses-based editor from the non-free mailer package Pine

@@ -1,6 +1,29 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Jordi Mallach <jordi@debian.org>
+Date: Jun, 07 2026 12:39:28 -0400
+Subject: [PATCH] <short summary of the patch>
+
+TODO: Put a short summary on the line above and replace this paragraph
+with a longer explanation of this change. Complete the meta-information
+with other relevant fields (see below for details). To make it easier, the
+information below has been extracted from the changelog. Adjust it or drop
+it.
+
+---
+The information above should follow the Patch Tagging Guidelines, please
+checkout https://dep.debian.net/deps/dep3/ to learn about the format. Here
+are templates for supplementary fields that you might want to add:
+
+Origin: (upstream|backport|vendor|other), (<patch-url>|commit:<commit-id>)
+Bug: <upstream-bugtracker-url>
+Bug-<Vendor>: <vendor-bugtracker-url>
+Forwarded: (no|not-needed|<patch-forwarded-url>)
+Applied-Upstream: <version>, (<commit-url>|commit:<commid-id>)
+Reviewed-By: <name and email of someone who approved/reviewed the patch>
+
 --- nano-9.0.orig/doc/nano.1
 +++ nano-9.0/doc/nano.1
-@@ -364,6 +364,9 @@ This is the default.  (This option is th
+@@ -375,6 +375,9 @@ This is the default.  (This option is th
  .BR \-x ", " \-\-nohelp
  Don't show the two help lines at the bottom of the screen.
  .TP
@@ -10,19 +33,19 @@
  .BR \-y ", " \-\-afterends
  Make Ctrl+Right and Ctrl+Delete stop at word ends instead of beginnings.
  .TP
---- nano-9.0.orig/doc/nanorc.5
-+++ nano-9.0/doc/nanorc.5
-@@ -260,6 +260,9 @@ Don't display the two help lines at the
+--- nano-9.0.orig/doc/nanorc.5        2026-07-31 02:07:59.000000000 -0400
++++ nano-9.0/doc/nanorc.5      2026-08-17 17:19:50.775498853 -0400
+@@ -258,6 +258,9 @@
  Don't automatically add a newline when a text does not end with one.
  (This can cause you to save non-POSIX text files.)
  .TP
-+.B set nosearchwrap
++.BR \-\-nosearchwrap
 +Don't wrap around to the start or end of the buffer when performing search or replace.
 +.TP
  .B set nowrap
  Deprecated option since it has become the default setting.
- When needed, use \fBunset breaklonglines\fR instead.
-@@ -745,6 +748,12 @@ the line, column, and character position
+ When needed, use \fB\%unset \%breaklonglines\fR instead.
+@@ -743,6 +746,15 @@
  Counts and reports on the status bar the number of lines, words,
  and characters in the current buffer (or in the marked region).
  .TP
@@ -32,9 +55,12 @@
 +.B settabsize
 +Prompts for a new tabsize to be set.
 +.TP
++.B togglelinenumbers
++Toggles the display of line numbers for the current buffer.
++.TP
  .B execute
  Prompts for a program to execute.  The program's output is inserted
- into the current buffer \(em or into a new buffer when \fBM\-F\fR is toggled.
+ into the current buffer \[em] or into a new buffer when \fBM\-F\fR is toggled.
 --- nano-9.0.orig/src/definitions.h
 +++ nano-9.0/src/definitions.h
 @@ -322,6 +322,7 @@ enum {
@@ -47,16 +73,17 @@
  	NUMBER_OF_ELEMENTS
 --- nano-9.0.orig/src/global.c
 +++ nano-9.0/src/global.c
-@@ -694,6 +694,8 @@ void shortcut_init(void)
- #endif
- 	const char *case_gist = N_("Toggle the case sensitivity of the search");
- 	const char *reverse_gist = N_("Reverse the direction of the search");
+@@ -675,6 +675,9 @@ void shortcut_init(void)
+ 	const char *wordcount_gist =
+ 		N_("Count the number of lines, words, and characters");
+ 	const char *suspend_gist = N_("Suspend the editor (return to the shell)");
 +	const char *settabsize_gist = N_("Set new tabsize");
 +	const char *setsyntax_gist = N_("Set new syntax highlighting");
- 	const char *regexp_gist = N_("Toggle the use of regular expressions");
- #ifdef ENABLE_HISTORIES
- 	const char *older_gist = N_("Recall the previous search/replace string");
-@@ -1030,6 +1032,10 @@ void shortcut_init(void)
++	const char *togglelinenumbers_gist = N_("Toggle line numbers on/off");
+ #endif
+ 	const char *refresh_gist = N_("Refresh (redraw) the current screen");
+ #ifdef ENABLE_WORDCOMPLETION
+@@ -1031,6 +1034,12 @@ void shortcut_init(void)
  			N_("Delete"), WHENHELP(delete_gist), BLANKAFTER);
  
  #ifndef NANO_TINY
@@ -64,21 +91,24 @@
 +			N_("Set Tabsize"), WHENHELP(settabsize_gist), TOGETHER);
 +	add_to_funcs(do_set_syntax, MMAIN,
 +			N_("Set Syntax"), WHENHELP(setsyntax_gist), TOGETHER);
++	add_to_funcs(do_toggle_linenumbers, MMAIN,
++			N_("Toggle Line Nums"), WHENHELP(togglelinenumbers_gist), TOGETHER);
  	add_to_funcs(chop_previous_word, MMAIN,
  			/* TRANSLATORS: The next two strings refer to deleting words. */
  			N_("Chop Left"), WHENHELP(chopwordleft_gist), TOGETHER);
-@@ -1469,6 +1475,8 @@ void shortcut_init(void)
- 	add_to_sclist(MMAIN, "M-<", 0, do_scroll_left, 0);
- 	add_to_sclist(MMAIN, "M->", 0, do_scroll_right, 0);
- 	add_to_sclist(MMAIN, "^L", 0, do_center, 0);
+@@ -1450,6 +1459,9 @@ void shortcut_init(void)
+ 	add_to_sclist(MEXECUTE, "^Z", 0, do_suspend, 0);
+ 	add_to_sclist(MMAIN, "^Z", 0, suggest_ctrlT_ctrlZ, 0);
+ 	add_to_sclist(MMAIN, "M-D", 0, count_lines_words_and_characters, 0);
 +	add_to_sclist(MMAIN, "M-4", 0, do_set_tabsize, 0);
 +	add_to_sclist(MMAIN, "M-5", 0, do_set_syntax, 0);
- 	add_to_sclist(MMAIN, "M-%", 0, do_cycle, 0);
- 	add_to_sclist((MMOST|MBROWSER|MHELP|MYESNO)&~MMAIN, "^L", 0, full_refresh, 0);
++	add_to_sclist(MMAIN, "M-2", 0, do_toggle_linenumbers, 0);
  #else
+ 	add_to_sclist(MMAIN, "M-H", 0, do_help, 0);
+ #endif
 --- nano-9.0.orig/src/nano.c
 +++ nano-9.0/src/nano.c
-@@ -638,6 +638,7 @@ void usage(void)
+@@ -628,6 +628,7 @@ void usage(void)
  	print_opt("-w", "--nowrap", N_("Don't hard-wrap long lines [default]"));
  #endif
  	print_opt("-x", "--nohelp", N_("Don't show the two help lines"));
@@ -86,7 +116,7 @@
  #ifndef NANO_TINY
  	print_opt("-y", "--afterends", N_("Make Ctrl+Right stop at word ends"));
  #endif
-@@ -1848,6 +1849,7 @@ int main(int argc, char **argv)
+@@ -1837,6 +1838,7 @@ int main(int argc, char **argv)
  #ifdef HAVE_LIBMAGIC
  		{"magic", 0, NULL, '!'},
  #endif
@@ -94,7 +124,7 @@
  		{NULL, 0, NULL, 0}
  	};
  
-@@ -2139,6 +2141,9 @@ int main(int argc, char **argv)
+@@ -2128,6 +2130,9 @@ int main(int argc, char **argv)
  			case 0xCC:
  				SET(WHITESPACE_DISPLAY);
  				break;
@@ -106,18 +136,19 @@
  				break;
 --- nano-9.0.orig/src/prototypes.h
 +++ nano-9.0/src/prototypes.h
-@@ -549,6 +549,8 @@ void do_formatter(void);
+@@ -547,6 +547,9 @@ void do_formatter(void);
  #endif
  #ifndef NANO_TINY
  void count_lines_words_and_characters(void);
 +void do_set_tabsize(void);
 +void do_set_syntax(void);
++void do_toggle_linenumbers(void);
  #endif
  void do_verbatim_input(void);
  #ifdef ENABLE_WORDCOMPLETION
 --- nano-9.0.orig/src/rcfile.c
 +++ nano-9.0/src/rcfile.c
-@@ -68,6 +68,7 @@ static const rcoption rcopts[] = {
+@@ -69,6 +69,7 @@ static const rcoption rcopts[] = {
  #endif
  	{"nohelp", NO_HELP},
  	{"nonewlines", NO_NEWLINES},
@@ -129,34 +160,40 @@
  		s->func = do_find_bracket;
  	else if (!strcmp(input, "wordcount"))
  		s->func = count_lines_words_and_characters;
-+	else if (!strcmp(input, "settabsize"))
-+		s->func = do_set_tabsize;
 +	else if (!strcmp(input, "setsyntax"))
 +		s->func = do_set_syntax;
++	else if (!strcmp(input, "togglelinenumbers"))
++		s->func = do_toggle_linenumbers;
  	else if (!strcmp(input, "recordmacro"))
  		s->func = record_macro;
  	else if (!strcmp(input, "runmacro"))
+@@ -320,6 +325,8 @@ keystruct *strtosc(const char *input)
+ 		s->func = to_prev_anchor;
+ 	else if (!strcmp(input, "nextanchor"))
+ 		s->func = to_next_anchor;
++	else if (!strcmp(input, "settabsize"))
++		s->func = do_set_tabsize;
+ 	else if (!strcmp(input, "undo"))
+ 		s->func = do_undo;
+ 	else if (!strcmp(input, "redo"))
 --- nano-9.0.orig/src/search.c
 +++ nano-9.0/src/search.c
-@@ -248,7 +248,14 @@ int findnextstr(const char *needle, bool
+@@ -246,6 +246,12 @@ int findnextstr(const char *needle, bool
  		/* If we've reached the start or end of the buffer, wrap around;
  		 * but stop when spell-checking or replacing in a region. */
  		if (line == NULL) {
--			if (whole_word_only || modus == INREGION) {
-+                       if (ISSET(NO_SEARCH_WRAP)) {
-+                               nodelay(midwin, FALSE);
-+                               statusline(AHEM, (ISSET(BACKWARDS_SEARCH) ? _("Search hit top, not wrapping") :
-+                                                                           _("Search hit bottom, not wrapping")));
-+                               return -1;
-+                       }
-+                       if (whole_word_only || modus == INREGION) {
-+
++			if (ISSET(NO_SEARCH_WRAP)) {
++				nodelay(midwin, FALSE);
++				statusline(AHEM, (ISSET(BACKWARDS_SEARCH) ? _("Search hit top, not wrapping") :
++				                                            _("Search hit bottom, not wrapping")));
++				return -1;
++			}
+ 			if (whole_word_only || modus == INREGION) {
  				nodelay(midwin, FALSE);
  				return 0;
- 			}
 --- nano-9.0.orig/src/text.c
 +++ nano-9.0/src/text.c
-@@ -3034,6 +3034,66 @@ void count_lines_words_and_characters(vo
+@@ -3049,6 +3049,81 @@ void count_lines_words_and_characters(vo
  						words, P_("word", "words", words),
  						chars, P_("character", "characters", chars));
  }
@@ -220,17 +257,32 @@
 +         tabsize = new_tabsize;
 +         statusline(REMARK, _("Tabsize set to %d"), tabsize);
 +}
++/* Toggle line numbers on the fly for the current buffer (M-6).
++ * Binds to 'togglelinenumbers' in .nanorc. */
++void do_toggle_linenumbers(void)
++{
++#ifdef ENABLE_LINENUMBERS
++	TOGGLE(LINE_NUMBERS);
++	/* Recompute the left-margin width so the edit area reflows. */
++	confirm_margin();
++	refresh_needed = TRUE;
++	statusline(REMARK, ISSET(LINE_NUMBERS) ? _("Line numbers enabled") :
++	                                         _("Line numbers disabled"));
++#else
++	statusline(AHEM, _("Line numbers support is not compiled in"));
++#endif
++}
  #endif /* !NANO_TINY */
  
  /* Get verbatim input. */
 --- nano-9.0.orig/syntax/nanorc.nanorc
 +++ nano-9.0/syntax/nanorc.nanorc
-@@ -14,7 +14,7 @@ color bold,purple "^[[:blank:]]*include[
+@@ -14,7 +14,7 @@
  color lime "^[[:blank:]]*extendsyntax[[:blank:]]+[[:alpha:]]+[[:blank:]]+(i?color|header|magic|comment|formatter|linter|tabgives)[[:blank:]]+.*"
- 
+
  # The arguments of commands
--color brightgreen "^[[:blank:]]*(set|unset)[[:blank:]]+(afterends|allow_insecure_backup|atblanks|autoindent|backup|boldtext|bookstyle|breaklonglines|casesensitive|colonparsing|constantshow|cutfromcursor|emptyline|historylog|indicator|jumpyscrolling|linenumbers|locking|magic|minibar|mouse|multibuffer|noconvert|nohelp|nonewlines|positionlog|preserve|quickblank|rawsequences|rebinddelete|regexp|saveonexit|showcursor|smarthome|softwrap|solosidescroll|stateflags|tabstospaces|trimblanks|unix|whitespacedisplay|wordbounds|zap|zero)\>"
+-color brightgreen "^[[:blank:]]*(set|unset)[[:blank:]]+(afterends|allow_insecure_backup|atblanks|autoindent|backup|boldtext|bookstyle|breaklonglines|casesensitive|colonparsing|constantshow|cutfromcursor|emptyline|historylog|indicator|jumpyscrolling|linenumbers|locking|magic|minibar|mouse|(new|multi)buffer|noconvert|nohelp|nonewlines|positionlog|preserve|quickblank|rawsequences|rebinddelete|regexp|saveonexit|showcursor|smarthome|softwrap|solosidescroll|stateflags|tabstospaces|trimblanks|unix|whitespacedisplay|wordbounds|zap|zero)\>"
 +color brightgreen "^[[:blank:]]*(set|unset)[[:blank:]]+(afterends|allow_insecure_backup|atblanks|autoindent|backup|boldtext|bookstyle|breaklonglines|casesensitive|colonparsing|constantshow|cutfromcursor|emptyline|historylog|indicator|jumpyscrolling|linenumbers|locking|magic|minibar|mouse|multibuffer|noconvert|nohelp|nosearchwrap|nonewlines|positionlog|preserve|quickblank|rawsequences|rebinddelete|regexp|saveonexit|showcursor|smarthome|softwrap|solosidescroll|stateflags|tabstospaces|trimblanks|unix|whitespacedisplay|wordbounds|zap|zero)\>"
  color brightgreen "^[[:blank:]]*set[[:blank:]]+(backupdir|brackets|errorcolor|functioncolor|keycolor|matchbrackets|minicolor|numbercolor|operatingdir|promptcolor|punct|quotestr|scrollercolor|selectedcolor|speller|spotlightcolor|statuscolor|stripecolor|titlecolor|whitespace|wordchars)[[:blank:]]+"
  color brightgreen "^[[:blank:]]*set[[:blank:]]+(fill[[:blank:]]+-?[[:digit:]]+|(guidestripe|tabsize)[[:blank:]]+[1-9][0-9]*)\>"
- color brightgreen "^[[:blank:]]*bind[[:blank:]]+((\^([[:alpha:]]|[]/@\^_`-]|Space)|([Ss][Hh]-)?[Mm]-[[:alpha:]]|[Mm]-([][!"#$%&'()*+,./0-9:;<=>?@\^_`{|}~-]|Space|Left|Right|Up|Down))|F([1-9]|1[0-9]|2[0-4])|Ins|Del)[[:blank:]]+([[:lower:]]+|".*")[[:blank:]]+(main|help|search|replace(with)?|yesno|gotoline|writeout|insert|execute|browser|whereisfile|gotodir|spell|linter|all)\>"
+ color brightgreen "^[[:blank:]]*bind[[:blank:]]+((\^([[:alpha:]]|[]/@\^_`-]|Space)|([Ss][Hh]-)?[Mm]-[[:alpha:]]|[Mm]-([][!"#$%&'()*+,./0-9:;<=>?@\^_`{|}~-]|Space|Left|Right|Up|Down|Ins|Del))|F([1-9]|1[0-9]|2[0-4])|Ins|Del)[[:blank:]]+([[:lower:]]+|".*")[[:blank:]]+(main|help|search|replace(with)?|yesno|gotoline|writeout|insert|execute|browser|whereisfile|gotodir|spell|linter|all)\>"

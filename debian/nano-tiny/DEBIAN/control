@@ -1,9 +1,9 @@
 Package: nano-tiny
 Source: nano
-Version: 9.0-2ubuntu1
+Version: 9.2-6
 Architecture: amd64
 Maintainer: Jordi Mallach <jordi@debian.org>
-Installed-Size: 93
+Installed-Size: 121
 Depends: libc6 (>= 2.38), libncursesw6 (>= 6), libtinfo6 (>= 6)
 Section: editors
 Priority: optional
